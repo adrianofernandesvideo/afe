@@ -93,6 +93,11 @@ function desenhar() {
   const grao = S.sel && graoSel();
   if (grao) { fm = null; visto = chave(estilo()); desenharGrao(grao); return; }
   if (!S.sel) { caixa.innerHTML = '<div class="vazio">Selecione uma caixa, selo, painel ou pílula.</div>'; fm = null; visto = ''; return; }
+  if (S.sel.dataset && S.sel.dataset.edGrupo) {
+    fm = null; visto = S.selCaminho;
+    caixa.innerHTML = '<div class="vazio">Um <b>Grupo</b> é apenas uma pasta que organiza camadas (não tem preenchimento nem borda). Use <b>Transformar</b>, <b>Efeitos</b> ou <b>Animação</b> para aplicar ajustes globais a tudo que está dentro dele.</div>';
+    return;
+  }
   fm = ler();
   visto = chave(estilo());
   const maxRaio = fm.un === '%' ? 50 : 300, comLinha = fm.stroke.modo === 'cor' || fm.stroke.modo === 'gradiente';

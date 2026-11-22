@@ -21,6 +21,9 @@ export function abrirMenu(x, y, itens, { classe = '', acima = false } = {}) {
   el.className = 'menu ' + classe;
   el.innerHTML = itens.map((it, i) => (it === '-' ? '<hr>'
     : it.titulo ? `<div class="tit">${esc(it.titulo)}</div>`
+    : it.cores ? `<div class="menu-cores" data-i="${i}">${it.cores.map((c, j) =>
+        `<button type="button" class="mc-bol ${c.ativo ? 'ativo' : ''} ${c.hex ? '' : 'limpar'}" data-ci="${j}"
+          style="${c.hex ? '--c:' + esc(c.hex) : ''}" title="${esc(c.nome)}">${c.hex ? '' : '×'}</button>`).join('')}</div>`
     : `<button data-i="${i}" ${it.desligado ? 'disabled' : ''}><span class="marca">${it.marcado ? '✓' : ''}</span>${it.icone || ''}
         <span class="rot">${esc(it.rotulo)}${it.dica ? `<small>${esc(it.dica)}</small>` : ''}</span>
         ${it.extra || ''}${it.atalho ? `<kbd>${esc(it.atalho)}</kbd>` : ''}</button>`)).join('');
@@ -29,6 +32,14 @@ export function abrirMenu(x, y, itens, { classe = '', acima = false } = {}) {
   el.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
   el.style.top = Math.max(4, Math.min(acima ? y - r.height : y, innerHeight - r.height - 4)) + 'px';
   el.addEventListener('click', (ev) => {
+    const cor = ev.target.closest('.mc-bol');
+    if (cor) {
+      const box = cor.closest('.menu-cores');
+      const it = itens[+box.dataset.i].cores[+cor.dataset.ci];
+      fecharMenu();
+      it.acao();
+      return;
+    }
     const b = ev.target.closest('button[data-i]');
     if (!b || b.disabled) return;
     fecharMenu();

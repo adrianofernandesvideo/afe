@@ -4,6 +4,27 @@
 
 Newest on top. When you change something, add a line here (in both languages).
 
+## 2.4.4 beta — 2026-11-21 · pure groups, grouped text split/merge and inline layer rename
+
+- **Pure groups (Group ≠ object):** created groups (`📁`) and containers holding only child layers never enter text editing (`podeTexto = false`) and do not expose shape fill/border controls — they act strictly as organizational folders for global transforms, animations, and effects.
+- **Grouped text split (`✂ Separar`, `edicoes-lib.js` v2.93):** splitting a selected text range creates a clean group (or subgroup if already inside a group) containing each cut piece as an independent text layer at its exact on-screen coordinates, with no orphan text or nested spans.
+- **Merge texts (`🔗 Juntar textos`):** works both when selecting 2+ text layers and when selecting a text group (`📁`) — available in the quick bar, Camadas header, and right-click menu, merging in reading order while preserving colors/styles.
+- **Cleaner layers list + rename:** `<br>`, `<wbr>`, `<hr>`, inline formatting spans (`data-ed-trecho`), and hidden art guides (`display: none`) are excluded from the Layers list; double-clicking a layer name in the list renames it inline.
+- **Refined text editing (`app/js/texto.js`):** inline font-size (`px`) number input to the left of Bold/Italic in the floating toolbar, temporary `z-index` boost while editing text (so overlapping layers never steal clicks), and extra clearance above the text.
+- **Automatic server shutdown (`servidor.py`, `app/js/main.js`):** editor tabs send periodic heartbeats (`/api/pulso`) and a close beacon (`/api/tchau`); once the last tab closes, the server waits 12 s (safe across `F5` reloads and active video renders) and shuts down automatically (`--manter-aberto` disables it).
+- **No flash when switching pages (`app/js/arte.js`):** the artwork iframe stays hidden during load and is only revealed after `data-pronto="1"` and page edits finish applying, preventing hidden or deleted elements from briefly flashing on screen when changing slides.
+
+## 2.4.3 beta — 2026-11-21 · inline text spans, Texto tab, groups, layer drag-and-drop and Photoshop-style color tags
+
+- **Floating inline text toolbar (`app/js/texto.js`):** when double-clicking text and selecting a substring, a floating toolbar offers quick color swatches, custom color picker, Bold/Italic, Clear, and **✂ Separar** (splits the selection into its own `<span>` layer so it can have independent effects, font, size, or animation).
+- **Texto tab (`app/js/painel-texto.js`, shortcut `7`):** full per-layer typography controls — font family (auto-detecting fonts loaded in the artwork), font size (`px`), text color, weight, bold/italic, uppercase/lowercase, alignment, line height, and letter spacing. Fields `ff`, `fs`, `fw`, `fsty`, `ta`, `lh`, `ls`, `tt` in `edicoes-lib.js` (v2.92).
+- **Groups and layer drag-and-drop (`app/js/painel-camadas.js`, `camada-acoes.js`, `edicoes-lib.js`):** drag layers in the tree to reorder (above/below), drop into a group (middle), or pull out to the root while preserving exact on-screen visual position; buttons and shortcuts for **Group** (`Ctrl+G`), **Ungroup / release items** (`Ctrl+Shift+G`), and **Remove from group** (right-click). Fields `_mover`, `_ordem`, and `tipo: "grupo"`.
+- **Photoshop-style layer color tags:** 7 label colors + clear right inside the right-click menu (plus `Alt+click` on the 👁 eye icon), tinting the eye badge, left row stripe, and subtle inherited indicator on child layers inside colored groups. Field `etiqueta`.
+
+## 2.4.2 beta — 2026-11-21 · built-in color picker
+
+- **Built-in color picker (`app/js/seletor-cor.js`):** clicking any color swatch (**Efeitos** and **Forma** tabs) now opens AFE's own dark color picker instead of the OS native dialog (which fails to open in embedded webviews). Includes a 2D saturation/brightness square, hue slider, hex input, quick swatches, recent colors (saved in the browser), click-original to revert, eyedropper when supported by the browser, and single-step undo while dragging.
+
 ## 2.4.1 beta — 2026-11-17 · a guide for your AI and updated demo copy
 
 - **Guide for the user's AI:** the executable's `.zip` now ships `AGENTS.md` (plus a `CLAUDE.md` pointing to it):

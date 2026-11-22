@@ -67,3 +67,15 @@ export const MESCLAS = [
   ['hue', 'Matiz'], ['saturation', 'Saturação'], ['color', 'Cor'], ['luminosity', 'Luminosidade'],
 ];
 export const nomeMescla = (v) => (MESCLAS.find((m) => m[0] === (v || 'normal')) || [, 'Normal'])[1];
+
+// Etiquetas de cor para organizar camadas (estilo Photoshop): [id, nome, cor hex]
+export const ETIQUETAS = [
+  ['vermelho', 'Vermelho', '#ff453a'],
+  ['laranja',  'Laranja',  '#ff9f0a'],
+  ['amarelo',  'Amarelo',  '#ffd60a'],
+  ['verde',    'Verde',    '#30d158'],
+  ['ciano',    'Ciano',    '#3df5ff'],
+  ['roxo',     'Roxo',     '#bf5af2'],
+  ['rosa',     'Rosa',     '#ff4d82'],
+];
+export const corEtiqueta = (id) => (ETIQUETAS.find((e) => e[0] === id) || [])[2] || '';

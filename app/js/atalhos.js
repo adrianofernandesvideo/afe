@@ -19,7 +19,7 @@ import { centralizar } from './alinhar.js';
 import { alternarPlay, definirLoop, passoFrame, gravarChave, definirCapa, copiarChaves, colarChaves, temCopia } from './tempo.js';
 import { chavesMarcadas, chavesAlvo, apagarMarcadas, desmarcarChave } from './folha.js';
 import { removerNovos, novosSelecionados } from './painel-assets.js';
-import { mudarOrdem, alternarOculto, alternarTrava, apagarCamadas, confirmarOriginal } from './camada-acoes.js';
+import { mudarOrdem, alternarOculto, alternarTrava, apagarCamadas, confirmarOriginal, agruparCamadas, desagruparCamada } from './camada-acoes.js';
 import { irPagina } from './navegacao.js';
 import { teclaDe, comboDe } from './config.js';
 
@@ -40,6 +40,7 @@ export const COMANDOS = [
   { id: 'abaAnimacao', grupo: 'Modos e painéis', nome: 'Abrir a aba Animação', padrao: '4', quando: () => S.editando, fazer: aba('esq', 'animacao') },
   { id: 'abaCamadas', grupo: 'Modos e painéis', nome: 'Abrir a aba Camadas', padrao: '5', quando: () => S.editando, fazer: aba('dir', 'camadas') },
   { id: 'abaAssets', grupo: 'Modos e painéis', nome: 'Abrir a aba Assets', padrao: '6', quando: () => S.editando, fazer: aba('dir', 'assets') },
+  { id: 'abaTexto', grupo: 'Modos e painéis', nome: 'Abrir a aba Texto', padrao: '7', quando: () => S.editando, fazer: aba('esq', 'texto') },
   { id: 'painelEsq', grupo: 'Modos e painéis', nome: 'Mostrar / esconder o painel da esquerda', padrao: '', quando: () => S.editando, fazer: () => abrirLado('esq') },
   { id: 'painelDir', grupo: 'Modos e painéis', nome: 'Mostrar / esconder o painel da direita', padrao: '', quando: () => S.editando, fazer: () => abrirLado('dir') },
   { id: 'miniTempo', grupo: 'Modos e painéis', nome: 'Minimizar / expandir a linha do tempo', padrao: '', quando: () => S.animando, fazer: () => minimizarTempo() },
@@ -53,6 +54,8 @@ export const COMANDOS = [
   { id: 'travar', grupo: 'Elemento selecionado', nome: 'Travar / destravar', padrao: 'l', quando: comSelecao, fazer: () => alternarTrava() },
   { id: 'frente', grupo: 'Elemento selecionado', nome: 'Trazer para a frente', padrao: ']', quando: comSelecao, fazer: () => mudarOrdem(1) },
   { id: 'tras', grupo: 'Elemento selecionado', nome: 'Mandar para trás', padrao: '[', quando: comSelecao, fazer: () => mudarOrdem(-1) },
+  { id: 'agrupar', grupo: 'Elemento selecionado', nome: 'Agrupar selecionadas', padrao: 'ctrl+g', quando: comSelecao, fazer: () => agruparCamadas() },
+  { id: 'desagrupar', grupo: 'Elemento selecionado', nome: 'Desagrupar / soltar itens', padrao: 'ctrl+shift+g', quando: comSelecao, fazer: () => desagruparCamada() },
   { id: 'centroH', grupo: 'Elemento selecionado', nome: 'Centralizar na horizontal', padrao: '', quando: comSelecao, fazer: () => centralizar('h') },
   { id: 'centroV', grupo: 'Elemento selecionado', nome: 'Centralizar na vertical', padrao: '', quando: comSelecao, fazer: () => centralizar('v') },
   { id: 'original', grupo: 'Elemento selecionado', nome: 'Voltar ao original', padrao: '', quando: comSelecao, fazer: () => confirmarOriginal() },

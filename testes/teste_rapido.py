@@ -467,6 +467,16 @@ try:
                and "brightness(140%)" in f and "padrão" in sat.get_attribute("title"), f)
             pg.click('#pn-efeitos button[data-acao="mais"][data-parte="caixa"]'); quieto()
             ok("+ camada cria sombra da caixa", "csombra" in e() and pg.locator('#pn-efeitos .camada[data-parte="caixa"]').count() == 1)
+            sel_antes = js("ED.S.selCaminho")
+            cor_in = pg.locator('#pn-efeitos input[type="color"][data-parte="cor"]')
+            cor_in.click(); quieto()
+            ok("clicar no quadrado de cor abre o seletor proprio", pg.locator('.seletor-cor').count() == 1)
+            pg.locator('.seletor-cor .sc-hex').fill("#00ff88"); quieto()
+            ok("hex do seletor muda a cor ao vivo", cor_in.input_value() == "#00ff88" and "0, 255, 136" in e().get("cor", ""), str(e().get("cor")))
+            pg.locator('.seletor-cor .sc-paleta button[data-cor="#ff4d82"]').click(); quieto()
+            ok("paleta do seletor aplica cor rapida", "255, 77, 130" in e().get("cor", ""), str(e().get("cor")))
+            pg.keyboard.press("Escape"); quieto()
+            ok("Esc fecha o seletor sem soltar a selecao", pg.locator('.seletor-cor').count() == 0 and js("ED.S.selCaminho") == sel_antes)
         tentar("efeitos", t_efeitos)
 
         def t_forma():
@@ -1050,9 +1060,180 @@ try:
             pg.keyboard.press("Control+z"); quieto()
         tentar("novidades: barra, loop, lados, atalhos, mesclagem, granulado, importar", t_novidades)
 
+        def t_texto_e_grupos():
+            abrir(ARTE)
+            if not js("ED.S.editando"):
+                pg.click("#btnEditar"); quieto()
+            # 1) minibarra flutuante: colorir trecho selecionado + separar em camada
+            arte.locator(".apoio").click(); quieto()
+            arte.locator(".apoio").dblclick(position={"x": 40, "y": 20}); quieto()
+            ok("duplo clique abre a minibarra flutuante de trecho", pg.locator("#barraTexto").is_visible())
+            # seleciona os primeiros 5 caracteres dentro da .apoio
+            js("""(() => {
+              const el = ED.S.editTexto, d = ED.S.d, s = ED.S.w.getSelection();
+              const r = d.createRange();
+              const tn = el.firstChild;
+              r.setStart(tn, 0); r.setEnd(tn, Math.min(5, tn.length));
+              s.removeAllRanges(); s.addRange(r);
+              d.dispatchEvent(new Event('selectionchange'));
+            })()""")
+            quieto()
+            pg.click('#barraTexto .bt-dot[data-cor="#10a6ff"]'); quieto()
+            pg.click('#barraTexto button[data-bt="ok"]'); quieto(200)
+            ok("colorir trecho envolve so a selecao em span colorido", 'data-ed-trecho="1"' in e().get("html", "")
+               and ("#10a6ff" in e().get("html", "") or "16, 166, 255" in e().get("html", "")), e().get("html", ""))
+            # separar outro trecho em camadas proprias dentro de um grupo
+            arte.locator(".apoio").click(position={"x": 200, "y": 20}); quieto()
+            arte.locator(".apoio").dblclick(position={"x": 200, "y": 20}); quieto()
+            js("""(() => {
+              const el = ED.S.editTexto, d = ED.S.d, s = ED.S.w.getSelection();
+              const tn = [...el.childNodes].find(n => n.nodeType === 3 && n.length > 4);
+              const r = d.createRange(); r.setStart(tn, 1); r.setEnd(tn, 5);
+              s.removeAllRanges(); s.addRange(r);
+              d.dispatchEvent(new Event('selectionchange'));
+            })()""")
+            quieto()
+            pg.click('#barraTexto button[data-bt="separar"]'); quieto(250)
+            ok("Separar trecho cria grupo com camadas irmas de texto e seleciona o trecho",
+               js("!!ED.arte.achar('#g1') && ED.arte.achar('#g1').dataset.edGrupo === '1' && ED.arte.achar('#g1').children.length >= 2 && ED.S.sel.parentElement === ED.arte.achar('#g1')"),
+               str(js("[!!ED.arte.achar('#g1'), ED.arte.achar('#g1')?.children.length, ED.S.selCaminho]")))
+            ok("grupo puro nao aceita edicao de texto (podeTexto === false)",
+               js("!ED.texto.podeTexto(ED.arte.achar('#g1'))"))
+
+            # 2) aba Texto: fonte, tamanho, peso, italico, alinhamento, espacamento e reset
+            pg.click('.abas[data-lado="esq"] [data-aba="texto"]'); quieto()
+            pg.select_option('#pn-texto select[data-t="ff"]', 'Georgia, serif'); quieto()
+            pg.locator('#pn-texto input[type=number][data-t="fs"]').fill("72"); quieto()
+            pg.click('#pn-texto button[data-acao="italico"]'); quieto()
+            pg.click('#pn-texto button[data-acao="tt"][data-v="uppercase"]'); quieto()
+            pg.locator('#pn-texto input[type=number][data-t="ls"]').fill("4"); quieto()
+            st = js("(() => { const cs = ED.S.w.getComputedStyle(ED.S.sel); return [cs.fontFamily, cs.fontSize, cs.fontStyle, cs.textTransform, cs.letterSpacing]; })()")
+            ok("aba Texto aplica familia, tamanho, italico, maiusculas e espaco entre letras",
+               "Georgia" in st[0] and st[1] == "72px" and st[2] == "italic" and st[3] == "uppercase" and st[4] == "4px", str(st))
+            pg.click('#pn-texto button[data-acao="reset-tudo"]'); quieto()
+            ok("Voltar fonte ao original limpa todas as edicoes de tipografia",
+               all(k not in e() for k in ("ff", "fs", "fw", "fsty", "ta", "lh", "ls", "tt")), str(e()))
+
+            # 2b) Juntar textos a partir do proprio grupo (#g1)
+            pg.click('.abas[data-lado="dir"] [data-aba="camadas"]'); quieto()
+            pg.locator('#pn-camadas .cam[data-c="#g1"]').click(); quieto()
+            ok("selecionar grupo de textos habilita Juntar textos na barra rapida e Camadas",
+               pg.locator("#rpJuntar").is_visible() and not pg.is_disabled('#pn-camadas button[data-acao="juntar"]'))
+            pg.click("#rpJuntar"); quieto(250)
+            ok("Juntar textos une os pedacos numa unica camada e remove o grupo vazio",
+               js("ED.arte.achar('#g1') === null && ED.S.sel && ED.S.sel.textContent.trim().length > 5"),
+               str(js("[ED.S.selCaminho, ED.S.sel?.textContent]")))
+            # Ctrl+Z desfaz o juntar e depois desfaz o separar para continuar os testes no estado limpo
+            pg.keyboard.press("Control+z"); quieto(200)
+            pg.keyboard.press("Control+z"); quieto(200)
+            ok("<br> nao aparece como camada na lista",
+               js("ED.arte.visual(ED.S.d.createElement('br')) === false"))
+
+            # 3) cores de etiqueta estilo Photoshop (botao direito + Alt+clique no olho)
+            pg.click('.abas[data-lado="dir"] [data-aba="camadas"]'); quieto()
+            arte.locator(".selo").click(); quieto()
+            cselo = js("ED.S.selCaminho")
+            linha_selo = pg.locator(f'#pn-camadas .cam[data-c="{cselo}"]')
+            linha_selo.click(button="right"); quieto()
+            ok("menu do botao direito mostra paleta de cores da camada", pg.locator(".menu .menu-cores .mc-bol").count() == 8)
+            pg.locator('.menu .menu-cores .mc-bol[title="Ciano"]').click(); quieto()
+            ok("cor de etiqueta marca a camada e o olho", e(cselo).get("etiqueta") == "ciano"
+               and "com-cor" in linha_selo.get_attribute("class"), str(e(cselo)))
+            linha_selo.locator(".olho").click(modifiers=["Alt"]); quieto()
+            ok("Alt+clique no olho troca a cor da camada", e(cselo).get("etiqueta") == "roxo", str(e(cselo)))
+
+            # 4) agrupar (Ctrl+G), manter posicao visual, tirar do grupo, arrastar ordem e desagrupar
+            arte.locator(".b1").click(); quieto()
+            cb1 = js("ED.S.selCaminho")
+            r_b1_antes = arte.locator(".b1").bounding_box()
+            arte.locator(".b2").click(modifiers=["Shift"]); quieto()
+            cb2 = js("ED.S.selPaths[1]")
+            r_b2_antes = arte.locator(".b2").bounding_box()
+            pg.click('#pn-camadas button[data-acao="agrupar"]'); quieto(250)
+            cg = js("ED.S.selCaminho")
+            r_b1_dep = arte.locator(".b1").bounding_box()
+            r_b2_dep = arte.locator(".b2").bounding_box()
+            ok("Agrupar cria grupo e mantem os itens na mesma posicao na tela",
+               bool(cg and cg.startswith("#g")) and js(f"ED.arte.achar({json.dumps(cg)}).children.length") == 2
+               and abs(r_b1_dep["x"] - r_b1_antes["x"]) <= 2 and abs(r_b1_dep["y"] - r_b1_antes["y"]) <= 2
+               and abs(r_b2_dep["x"] - r_b2_antes["x"]) <= 2 and abs(r_b2_dep["y"] - r_b2_antes["y"]) <= 2,
+               f"{cg} {r_b1_antes}->{r_b1_dep} | {r_b2_antes}->{r_b2_dep}")
+            # abrir grupo e tirar b1 do grupo pelo menu do botao direito
+            pg.locator(f'#pn-camadas .cam[data-c="{cg}"] .seta').click(); quieto()
+            pg.locator(f'#pn-camadas .cam[data-c="{cb1}"]').click(button="right"); quieto()
+            pg.locator(".menu button", has_text="Tirar do grupo").click(); quieto(250)
+            r_b1_solto = arte.locator(".b1").bounding_box()
+            ok("Tirar do grupo solta a camada na raiz sem pular de posicao",
+               js(f"ED.arte.achar({json.dumps(cb1)}).parentElement === ED.arte.raiz()")
+               and abs(r_b1_solto["x"] - r_b1_antes["x"]) <= 2 and abs(r_b1_solto["y"] - r_b1_antes["y"]) <= 2,
+               f"{r_b1_antes}->{r_b1_solto}")
+            # arrastar b1 na lista de camadas para dentro de cg novamente
+            l_b1 = pg.locator(f'#pn-camadas .cam[data-c="{cb1}"]').bounding_box()
+            l_g1 = pg.locator(f'#pn-camadas .cam[data-c="{cg}"]').bounding_box()
+            pg.mouse.move(l_b1["x"] + 60, l_b1["y"] + l_b1["height"] / 2)
+            pg.mouse.down()
+            pg.mouse.move(l_g1["x"] + 60, l_g1["y"] + l_g1["height"] / 2, steps=5)
+            pg.mouse.up(); quieto(250)
+            ok("arrastar camada para o meio de um grupo coloca ela dentro dele",
+               js(f"ED.arte.achar({json.dumps(cb1)}).parentElement === ED.arte.achar({json.dumps(cg)})"))
+            # renomear grupo com duplo clique na lista de camadas
+            pg.locator(f'#pn-camadas .cam[data-c="{cg}"] .nome').dblclick(); quieto()
+            pg.locator('#pn-camadas .cam-edit-nome').fill("Bolhas"); pg.keyboard.press("Enter"); quieto()
+            ok("duplo clique no nome da camada renomeia direto na lista",
+               "Bolhas" in pg.locator(f'#pn-camadas .cam[data-c="{cg}"] .nome').inner_text())
+            # desagrupar solta todos e remove o grupo
+            pg.locator(f'#pn-camadas .cam[data-c="{cg}"]').click(); quieto()
+            pg.click('#pn-camadas button[data-acao="desagrupar"]'); quieto(250)
+            ok("Desagrupar solta todas as camadas e remove o grupo",
+               js(f"ED.arte.achar({json.dumps(cg)}) === null && ED.arte.achar({json.dumps(cb1)}).parentElement === ED.arte.raiz() && ED.arte.achar({json.dumps(cb2)}).parentElement === ED.arte.raiz()"))
+            # arrastar camada para cima de outra reordena
+            l_selo = pg.locator(f'#pn-camadas .cam[data-c="{cselo}"]').bounding_box()
+            l_b2 = pg.locator(f'#pn-camadas .cam[data-c="{cb2}"]').bounding_box()
+            pg.mouse.move(l_b2["x"] + 60, l_b2["y"] + l_b2["height"] / 2)
+            pg.mouse.down()
+            pg.mouse.move(l_selo["x"] + 60, l_selo["y"] + 2, steps=5)
+            pg.mouse.up(); quieto(250)
+            ok("arrastar camada para cima de outra reordena no DOM e grava _ordem",
+               bool(js("ED.doc.pag()._ordem")) and js(f"[...ED.arte.raiz().children].indexOf(ED.arte.achar({json.dumps(cb2)})) > [...ED.arte.raiz().children].indexOf(ED.arte.achar({json.dumps(cselo)}))"))
+            pg.keyboard.press("Control+z"); quieto(200)
+        tentar("texto (trecho + fonte), etiquetas de cor, grupos e arrastar camadas", t_texto_e_grupos)
+
         erros_console[:] = [x for x in erros_console if "ERR_NAME_NOT_RESOLVED" not in x]   # (fonte "da internet" da previa da peca: endereco falso no teste)
         ok("nenhum erro no console do navegador", not erros_console, " | ".join(erros_console)[:300])
         nav.close()
+
+    # encerramento automatico quando todas as abas do editor fecham
+    def t_auto_fechar():
+        with socket.socket() as s2:
+            s2.bind(("127.0.0.1", 0))
+            p2 = s2.getsockname()[1]
+        srv2 = subprocess.Popen(
+            [sys.executable, "-u", str(EDITOR / "servidor.py"), "--raiz", str(tmp), "--porta", str(p2), "--carencia", "0.6"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+        try:
+            for _ in range(40):
+                try:
+                    if pedir(p2, "/api/info")[0] == 200:
+                        break
+                except OSError:
+                    time.sleep(0.1)
+            ok("pulso registra duas abas abertas",
+               pedir(p2, "/api/pulso", {"id": "aba-1"})[0] == 200 and pedir(p2, "/api/pulso", {"id": "aba-2"})[0] == 200)
+            pedir(p2, "/api/tchau", {"id": "aba-1"})
+            time.sleep(1.5)
+            ok("fechar apenas uma aba mantem o servidor aberto", srv2.poll() is None)
+            pedir(p2, "/api/tchau", {"id": "aba-2"})
+            try:
+                srv2.wait(timeout=4.0)
+                fechou = True
+            except subprocess.TimeoutExpired:
+                fechou = False
+            ok("fechar a ultima aba encerra o servidor sozinho", fechou)
+        finally:
+            if srv2.poll() is None:
+                srv2.terminate()
+                srv2.wait(timeout=3)
+    tentar("encerramento automatico ao fechar abas", t_auto_fechar)
 finally:
     servidor.terminate()
     try:

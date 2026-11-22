@@ -5,7 +5,7 @@
 import { S, $, limitar, ouvir } from './base.js';
 import { entrada, atual, mudar, removerEdicoes } from './doc.js';
 import { alinhar } from './alinhar.js';
-import { mudarOrdem, alternarOculto, alternarTrava, confirmarOriginal } from './camada-acoes.js';
+import { mudarOrdem, alternarOculto, alternarTrava, confirmarOriginal, podeJuntarTextos, juntarTextos } from './camada-acoes.js';
 
 const barra = $('rapida');
 
@@ -29,6 +29,8 @@ function atualizar() {
   $('rpOlho').textContent = e.oculto ? '◌ Mostrar' : '👁 Esconder';
   $('rpTrava').textContent = e.trava ? '🔓 Destravar' : '🔒 Travar';
   $('rpTrava').classList.toggle('ativo', !!e.trava);
+  const jt = $('rpJuntar');
+  if (jt) jt.hidden = !tem || !podeJuntarTextos();
 }
 ouvir(['selecao', 'doc', 'tempo', 'arte', 'modo'], () => { if (!S.tocando) atualizar(); });
 
@@ -44,3 +46,4 @@ $('rpTras').onclick = () => mudarOrdem(-1);
 $('rpOlho').onclick = () => alternarOculto();
 $('rpTrava').onclick = () => alternarTrava();
 $('rpOrig').onclick = () => confirmarOriginal();
+if ($('rpJuntar')) $('rpJuntar').onclick = () => juntarTextos();

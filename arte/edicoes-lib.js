@@ -52,16 +52,21 @@
  */
 (function () {
   'use strict';
-  const VERSAO = 2.91;                       // 2 = formato · .1 curvas · .2 tempo da camada · .3 entrada e capa · .4 imagem de fundo
+  const VERSAO = 2.93;                       // 2 = formato · .1 curvas · .2 tempo da camada · .3 entrada e capa · .4 imagem de fundo
                                              //   .5 mover/aumentar/girar tambem em texto "em linha" (<span>, <em>...)
                                              //   .6 esticar so na largura (sx) ou so na altura (sy)
                                              //   .7 pecas em codigo (item novo de tipo "html", com o CSS da marca)
                                              //   .8 mais efeitos continuos (balancar, orbita, quique, coracao, glitch RGB, estrobo)
                                              //   .9 modo de mesclagem (mix) e granulado (item novo de tipo "granulado")
                                              //   .91 apagar um elemento da arte (apagado)
+                                             //   .92 tipografia (fonte/tamanho/peso/alinhamento/espacamento), grupos e mover/reordenar camadas
+                                             //   .93 textos separados/juntados com estilo proprio (nv.est / nv.nome)
   const EU = document.currentScript;
   const AUTO = !!(EU && EU.hasAttribute('data-auto'));
   const tocados = new Set();                 // elementos em que o editor mexeu (para poder voltar atras)
+  const porCaminho = new Map();              // caminho canonico -> elemento (ativo quando ha _mover/_ordem)
+  const domOriginal = new Map();             // pai modificado -> ordem original dos filhos (para limpar())
+  const posOriginal = new Map();             // elemento movido de pai -> estilo de posicao original
   let raizEl = null;
 
   // ───────────────────────── a arte ─────────────────────────
@@ -91,6 +96,10 @@
   function caminho(el) {
     const r = raiz(), p = [];
     while (el && el !== r) {
+      if (el.__edCaminho) {
+        p.unshift(el.__edCaminho);
+        return p.join('/');
+      }
       const pai = el.parentElement;
       if (!pai) return null;
       p.unshift(pai === r && el.dataset && el.dataset.edId ? '#' + el.dataset.edId : [...pai.children].indexOf(el));
@@ -100,9 +109,27 @@
   }
   function achar(c) {
     if (c == null || c === '') return null;
-    let el = raiz();
-    for (const seg of String(c).split('/')) {
+    const s = String(c);
+    if (porCaminho.has(s)) {
+      const m = porCaminho.get(s);
+      return m && m.isConnected ? m : null;
+    }
+    const segs = s.split('/');
+    let el = raiz(), i = 0;
+    if (porCaminho.size) {
+      for (let k = segs.length - 1; k >= 1; k--) {
+        const pref = segs.slice(0, k).join('/');
+        if (porCaminho.has(pref)) {
+          el = porCaminho.get(pref);
+          if (!el || !el.isConnected) return null;
+          i = k;
+          break;
+        }
+      }
+    }
+    for (; i < segs.length; i++) {
       if (!el) return null;
+      const seg = segs[i];
       el = seg[0] === '#'
         ? [...el.children].find((x) => x.dataset && x.dataset.edId === seg.slice(1))
         : el.children[+seg];
@@ -120,7 +147,8 @@
   }
 
   // ───────────────────────── estilos: por e tirar sem estragar o que a arte tinha ─────────────────────────
-  const SIMPLES = ['translate', 'scale', 'rotate', 'opacity', 'visibility', 'zIndex', 'filter', 'textShadow', 'boxShadow', 'color', 'display', 'mixBlendMode'];
+  const SIMPLES = ['translate', 'scale', 'rotate', 'opacity', 'visibility', 'pointerEvents', 'zIndex', 'filter', 'textShadow', 'boxShadow', 'color', 'display', 'mixBlendMode',
+    'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textAlign', 'lineHeight', 'letterSpacing', 'textTransform'];
   // "Atalhos" do CSS mexem em varias declaracoes de uma vez: para devolver o original e preciso guardar todas.
   const FAMILIAS = {
     background:   { css: 'background',    de: (n) => n.startsWith('background-') },
@@ -178,7 +206,8 @@
     por(el, 'scale', ex === 1 && ey === 1 ? null : ex === ey ? String(ex) : `${ex} ${ey}`);
     por(el, 'rotate', e.r ? `${e.r}deg` : null);
     por(el, 'opacity', e.o != null ? String(e.o) : null);
-    por(el, 'visibility', e.oculto ? 'hidden' : null);
+    por(el, 'visibility', (e.oculto || e.substituido) ? 'hidden' : null);
+    por(el, 'pointerEvents', e.substituido ? 'none' : null);
     por(el, 'zIndex', e.z != null ? String(e.z) : null);
     por(el, 'filter', e.filtro);
     por(el, 'textShadow', e.tsombra);
@@ -188,6 +217,14 @@
     por(el, 'background', e.bg);
     por(el, 'border', e.bd);
     por(el, 'mixBlendMode', e.mix || null);
+    por(el, 'fontFamily', e.ff || null);
+    por(el, 'fontSize', e.fs != null ? (typeof e.fs === 'number' ? e.fs + 'px' : String(e.fs)) : null);
+    por(el, 'fontWeight', e.fw != null ? String(e.fw) : null);
+    por(el, 'fontStyle', e.fsty || null);
+    por(el, 'textAlign', e.ta || null);
+    por(el, 'lineHeight', e.lh != null ? String(e.lh) : null);
+    por(el, 'letterSpacing', e.ls != null ? (typeof e.ls === 'number' ? e.ls + 'px' : String(e.ls)) : null);
+    por(el, 'textTransform', e.tt || null);
   }
 
   // ───────────────────────── textos ─────────────────────────
@@ -230,6 +267,8 @@
   }
   // volta a arte ao estado sem edicoes (o editor chama antes de reaplicar tudo: desfazer, apagar, etc.)
   function limpar() {
+    // 0) estrutura (grupos, camadas movidas de pai e reordenadas) volta ao DOM original primeiro
+    restaurarEstrutura();
     // 1) textos, do mais de fora para o mais de dentro (o original de fora ja traz os de dentro limpos)
     const comTexto = [...tocados].filter((el) => el.isConnected && el.__ed.htmlPosto)
       .map((el) => ({ el, n: (caminho(el) || '').split('/').length })).sort((a, b) => a.n - b.n);
@@ -263,7 +302,7 @@
   }
   function criarNovos(n, ed) {
     const r = raiz(), espera = [];
-    [...r.children].forEach((x) => { if (x.dataset && x.dataset.edId) x.remove(); });
+    r.querySelectorAll('[data-ed-id]').forEach((x) => x.remove());
     document.querySelectorAll('style[data-ed-estilo]').forEach((x) => x.remove());
     (pag(n, ed)._novos || []).forEach((nv, i) => {
       let el;
@@ -273,6 +312,11 @@
         if (nv.fundo) Object.assign(el.style, { width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' });
         else el.style.width = (nv.w || 300) + 'px';
         espera.push(el.decode().catch(() => {}));
+      } else if (nv.tipo === 'grupo') {
+        el = document.createElement('div');
+        el.dataset.edGrupo = '1';
+        if (nv.nome) el.dataset.nome = nv.nome;
+        Object.assign(el.style, { width: (nv.w || 200) + 'px', height: (nv.h || 200) + 'px', overflow: 'visible' });
       } else if (nv.tipo === 'html') {
         // PECA em codigo: um trecho de HTML que usa as classes do CSS da marca.
         //   css       arquivos .css (na pasta da arte) de que ela precisa
@@ -298,7 +342,8 @@
       } else if (nv.tipo === 'texto') {
         el = document.createElement('div');
         el.innerHTML = nv.html || 'Texto';
-        Object.assign(el.style, { fontSize: (nv.fs || 56) + 'px', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', lineHeight: 1.1 });
+        if (nv.nome) el.dataset.nome = nv.nome;
+        Object.assign(el.style, { fontSize: (nv.fs || 56) + 'px', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', lineHeight: 1.1 }, nv.est || {});
       } else {
         el = document.createElement('div');
         Object.assign(el.style, { width: (nv.w || 300) + 'px', height: (nv.h || 200) + 'px', boxSizing: 'border-box',
@@ -368,6 +413,83 @@
       if (!el) continue;
       const s = sorteador(Math.floor(t * 12 + 1e-6) * 2654435761 + 1);
       el.style.backgroundPosition = `${Math.floor(s() * LADO)}px ${Math.floor(s() * LADO)}px`;
+    }
+  }
+
+  // ───────────────────────── estrutura: mover de pai, grupos e reordenar camadas ─────────────────────────
+  const POS_MOVER = ['position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'margin', 'color', 'textAlign'];
+  function carimbarArvore() {
+    if (porCaminho.size) return;
+    const r = raiz();
+    (function andar(pai, base) {
+      [...pai.children].forEach((ch, i) => {
+        const c = base ? base + '/' + i : (ch.dataset && ch.dataset.edId ? '#' + ch.dataset.edId : String(i));
+        ch.__edCaminho = c;
+        porCaminho.set(c, ch);
+        if (ch.children.length) andar(ch, c);
+      });
+    })(r, '');
+  }
+  function restaurarEstrutura() {
+    if (!porCaminho.size && !domOriginal.size && !posOriginal.size) return;
+    for (const [el, info] of posOriginal) {
+      for (const [p, v] of info.st) el.style[p] = v;
+      if (!info.tinhaStyle && !el.getAttribute('style')) el.removeAttribute('style');
+    }
+    posOriginal.clear();
+    for (const [pai, filhos] of domOriginal) {
+      if (!pai.isConnected) continue;
+      for (const ch of filhos) if (ch.isConnected) pai.append(ch);
+    }
+    domOriginal.clear();
+    for (const el of porCaminho.values()) delete el.__edCaminho;
+    porCaminho.clear();
+  }
+  function aplicarEstrutura(n, ed) {
+    const P = pag(n, ed);
+    const movs = P._mover || [], ord = P._ordem || null;
+    if (!movs.length && (!ord || !Object.keys(ord).length)) return;
+    carimbarArvore();
+    const guardarPai = (pai) => { if (pai && !domOriginal.has(pai)) domOriginal.set(pai, [...pai.children]); };
+    // 1) mudancas de pai (tirar de grupo, colocar em grupo)
+    for (const m of movs) {
+      const el = achar(m.c);
+      const dest = m.pai ? achar(m.pai) : raiz();
+      if (!el || !dest || el === dest || el.contains(dest)) continue;
+      guardarPai(el.parentElement);
+      guardarPai(dest);
+      if (!posOriginal.has(el)) {
+        const st = new Map();
+        for (const p of POS_MOVER) st.set(p, el.style[p]);
+        posOriginal.set(el, { tinhaStyle: el.hasAttribute('style'), st });
+      }
+      dest.append(el);
+      if (m.left != null || m.top != null) {
+        el.style.position = 'absolute';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.margin = '0';
+        if (m.left != null) el.style.left = m.left + 'px';
+        if (m.top != null) el.style.top = m.top + 'px';
+        if (m.w != null) el.style.width = m.w + 'px';
+        if (m.h != null) el.style.height = m.h + 'px';
+      }
+      if (m.est) {
+        if (m.est.color && !el.style.color) el.style.color = m.est.color;
+        if (m.est.textAlign && !el.style.textAlign) el.style.textAlign = m.est.textAlign;
+      }
+    }
+    // 2) reordenacao de irmaos (de tras para frente no DOM)
+    if (ord) {
+      for (const [paiC, lista] of Object.entries(ord)) {
+        const pai = paiC ? achar(paiC) : raiz();
+        if (!pai || !Array.isArray(lista)) continue;
+        guardarPai(pai);
+        for (const c of lista) {
+          const ch = achar(c);
+          if (ch && ch.parentElement === pai) pai.append(ch);
+        }
+      }
     }
   }
 
@@ -579,7 +701,7 @@
   async function preparar(n) { n = n || pagina(); await criarNovos(n); aplicarTexto(n); }
   // instante da capa: o que a arte mostra parada (PNG, navegador). Sem "_capa", e o fim da animacao.
   const capa = (n, ed) => { const P = pag(n || pagina(), ed); return P._capa ?? (P._dur || 5); };
-  function finalizar(n) { n = n || pagina(); aplicarEstilos(n); if (animado(n)) quadro(n, capa(n)); }
+  function finalizar(n) { n = n || pagina(); aplicarEstrutura(n); aplicarEstilos(n); if (animado(n)) quadro(n, capa(n)); }
   async function aplicarTudo(n) { await preparar(n); finalizar(n); }
 
   window.EDLIB = {
@@ -589,7 +711,7 @@
     duracao: (n, ed) => pag(n || pagina(), ed)._dur || 5,
     capa,
     // usado pelo editor
-    raiz, caminho, achar, assinatura, estilo, limpar, criarNovos, aplicarTexto, aplicarEstilos,
+    raiz, caminho, achar, assinatura, estilo, limpar, criarNovos, aplicarTexto, aplicarEstrutura, aplicarEstilos,
     texto, abrirTexto, htmlOriginal, htmlSem, guardarOriginal, valores, animado, normCor, lerp,
     curvas: Object.keys(CURVAS),
     curva: (nome, u) => (CURVAS[nome] || CURVAS.suave)(u),   // a conta de uma curva (o editor desenha o grafico com ela)

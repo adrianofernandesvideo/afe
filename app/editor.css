@@ -24,6 +24,7 @@ input[type=number] { width:64px; cursor:ew-resize; }       /* clicar e arrastar 
 input[type=number]:focus { cursor:text; }
 body.puxando, body.puxando * { cursor:ew-resize !important; user-select:none; }
 input[type=color] { width:34px; height:26px; padding:1px; border-radius:6px; cursor:pointer; }
+input[type=color]:hover:not(:disabled) { border-color:var(--ciano); }
 button { background:#22223a; color:var(--texto); border:0; border-radius:6px; padding:6px 9px;
   font:inherit; cursor:pointer; white-space:nowrap; }
 button:hover:not(:disabled) { background:#2e2e4c; }
@@ -45,6 +46,7 @@ body.editando .so-editando { display:inline-flex !important; }
 body.editando #rapida { display:flex; }
 #rapida .rot { color:var(--apagado); margin-right:2px; }
 #rapida button { padding:4px 7px; display:inline-flex; align-items:center; gap:4px; font-size:12px; }
+#rapida button[hidden] { display:none; }
 #rapida input[type=range] { width:90px; }
 #rapida input[type=number] { width:52px; padding:3px 5px; }
 
@@ -76,12 +78,12 @@ body.arrastando iframe { pointer-events:none; }
 
 /* ── paineis laterais ── */
 .lateral { display:none; flex:none; flex-direction:column; background:var(--barra); min-height:0; }
-/* esquerda: Transformar, Efeitos, Forma, Animação · direita: Camadas e Assets (como no Photoshop) */
-#esq { width:310px; border-right:1px solid var(--borda); }
-#dir { width:260px; border-left:1px solid var(--borda); }
+/* esquerda: Transformar, Texto, Efeitos, Forma, Animação · direita: Camadas e Assets (como no Photoshop) */
+#esq { width:326px; border-right:1px solid var(--borda); }
+#dir { width:276px; border-left:1px solid var(--borda); }
 body.editando.esq-aberto #esq, body.editando.dir-aberto #dir { display:flex; }
 .abas { display:flex; gap:3px; padding:8px 8px 0; }
-.abas button { flex:1; border-radius:6px 6px 0 0; background:#1c1c30; padding:6px 4px; font-size:12.5px; }
+.abas button { flex:1 1 auto; border-radius:6px 6px 0 0; background:#1c1c30; padding:6px 4px; font-size:12px; }
 .abas button.ativo { background:#2a2a48; color:var(--ciano); font-weight:600; }
 .painel { flex:1; overflow:auto; padding:10px; border-top:1px solid var(--borda); display:none; }
 .painel.ativo { display:block; }
@@ -325,6 +327,8 @@ svg.graf polyline { fill:none; stroke:currentColor; stroke-width:1.6; stroke-lin
 #pecaLeia code { background:#0f0f1c; border-radius:4px; padding:0 4px; color:var(--ciano); font-size:12px; }
 
 /* aba Camadas: modo de mesclagem da camada selecionada */
+#pn-camadas h4 .botoes { flex-wrap:nowrap; gap:3px; }
+#pn-camadas h4 button { padding:3px 5px; font-size:12px; }
 #pn-camadas .mescla { display:flex; align-items:center; gap:8px; margin:2px 0 8px; }
 #pn-camadas .mescla select { flex:1; min-width:0; }
 
@@ -378,3 +382,77 @@ svg.graf polyline { fill:none; stroke:currentColor; stroke-width:1.6; stroke-lin
   #topo, .tp-centro, #rapida { gap:14px; }
   #rapida .rot { display:none; }
 }
+
+/* ── seletor de cor (seletor-cor.js) ── */
+.seletor-cor { position:fixed; z-index:55; width:228px; background:#1b1b2e; border:1px solid var(--borda);
+  border-radius:10px; padding:10px; box-shadow:0 12px 32px rgba(0,0,0,.62); display:grid; gap:8px; user-select:none; }
+.sc-quad { position:relative; width:100%; height:136px; border-radius:6px; cursor:crosshair; overflow:hidden;
+  border:1px solid var(--borda);
+  background-image:linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); }
+.sc-ponto { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%;
+  border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.75), 0 2px 4px rgba(0,0,0,.5); pointer-events:none; }
+.sc-matiz { position:relative; width:100%; height:12px; border-radius:6px; cursor:ew-resize;
+  border:1px solid var(--borda);
+  background:linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%); }
+.sc-pino { position:absolute; top:50%; width:10px; height:14px; margin:-7px 0 0 -5px; border-radius:3px;
+  background:#fff; border:1px solid rgba(0,0,0,.7); box-shadow:0 1px 4px rgba(0,0,0,.6); pointer-events:none; }
+.sc-linha { display:flex; align-items:center; gap:6px; }
+.sc-amostra { display:flex; width:40px; height:26px; border-radius:6px; overflow:hidden; border:1px solid var(--borda); flex:none; }
+.sc-orig { flex:1; height:100%; padding:0; border:0; border-radius:0; cursor:pointer; }
+.sc-orig:hover { filter:brightness(1.1); }
+.sc-atual { flex:1; height:100%; }
+.sc-hex { flex:1; min-width:0; padding:4px 6px; font-family:ui-monospace, monospace; font-size:12px; text-transform:lowercase; }
+.sc-gota { padding:4px 7px; height:26px; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.sc-paleta, .sc-recentes { display:grid; grid-template-columns:repeat(6, 1fr); gap:5px; }
+.sc-paleta button, .sc-recentes button { width:100%; height:20px; padding:0; border-radius:4px;
+  border:1px solid rgba(255,255,255,.16); }
+.sc-paleta button:hover, .sc-recentes button:hover { transform:scale(1.08); border-color:#fff; }
+.sc-rec-wrap { display:grid; gap:4px; padding-top:4px; border-top:1px solid var(--borda); }
+.sc-rec-rot { color:var(--apagado); font-size:11px; }
+
+/* ── minibarra flutuante de trecho de texto (texto.js) ── */
+.barra-texto { position:fixed; z-index:52; display:flex; align-items:center; gap:6px; padding:5px 8px;
+  background:#1b1b2e; border:1px solid var(--ciano); border-radius:9px;
+  box-shadow:0 10px 28px rgba(0,0,0,.62); user-select:none; }
+.barra-texto[hidden] { display:none; }
+.bt-grupo { display:inline-flex; align-items:center; gap:4px; }
+.bt-sep { width:1px; height:18px; background:var(--borda); }
+.bt-dot { width:18px; height:18px; padding:0; border-radius:50%; border:1.5px solid rgba(255,255,255,.35); }
+.bt-dot:hover { transform:scale(1.14); border-color:#fff; }
+.bt-picker { width:24px; height:22px; padding:1px; border-radius:5px; }
+.bt-fs { width:52px; height:22px; padding:2px 5px; font-size:12px; }
+.barra-texto button:not(.bt-dot) { padding:3px 7px; font-size:12px; }
+.barra-texto .bt-ok { background:var(--ciano); color:#06121a; font-weight:700; }
+
+/* ── aba Texto (painel-texto.js) ── */
+#pn-texto .txt-toggles button { flex:1; padding:5px 6px; font-size:12px; }
+#pn-texto .txt-reset { width:34px; padding:4px 0; justify-self:end; }
+
+/* ── paleta de cor no menu do botao direito (menu.js) ── */
+.menu-cores { display:flex; align-items:center; gap:5px; padding:4px 8px 6px; }
+.menu-cores .mc-bol { width:18px; height:18px; padding:0; border-radius:50%; flex:none; justify-content:center;
+  align-items:center; background:var(--c, #24243c); border:1.5px solid rgba(255,255,255,.22); color:var(--apagado); font-size:12px; line-height:1; }
+.menu-cores .mc-bol:hover { transform:scale(1.16); border-color:#fff; background:var(--c, #343454); }
+.menu-cores .mc-bol.ativo { border-color:#fff; box-shadow:0 0 0 2px var(--ciano); }
+.menu-cores .mc-bol.limpar { border-style:dashed; }
+
+/* ── lista de camadas: etiquetas de cor estilo Photoshop, grupos e arrastar/soltar ── */
+.cam { position:relative; border-left:3px solid transparent; user-select:none; }
+.cam.com-cor { border-left-color:var(--etq); background:color-mix(in srgb, var(--etq) 11%, transparent); }
+.cam.com-cor:hover { background:color-mix(in srgb, var(--etq) 18%, #1f1f36); }
+.cam.com-cor.sel { background:color-mix(in srgb, var(--etq) 24%, #1d2f3a); }
+.cam.cor-herda { border-left-color:color-mix(in srgb, var(--etq) 45%, transparent); }
+.cam .olho { width:20px; height:18px; display:inline-flex; align-items:center; justify-content:center;
+  border-radius:4px; font-size:12px; }
+.cam.com-cor .olho { background:color-mix(in srgb, var(--etq) 28%, #111); box-shadow:inset 0 0 0 1px var(--etq); opacity:1; }
+.cam.grupo .nome { font-weight:600; color:#d8e6ff; }
+.cam.arrastada { opacity:.42; }
+.cam.drop-acima::before, .cam.drop-abaixo::after { content:''; position:absolute; left:6px; right:6px; height:2px;
+  background:var(--ciano); box-shadow:0 0 6px var(--ciano); pointer-events:none; }
+.cam.drop-acima::before { top:-1px; }
+.cam.drop-abaixo::after { bottom:-1px; }
+.cam.drop-dentro { outline:1.5px solid var(--ciano); outline-offset:-2px; background:rgba(61,245,255,.14) !important; }
+.cam-fantasma { position:fixed; z-index:70; pointer-events:none; padding:4px 9px; border-radius:6px;
+  background:#1b1b2eee; border:1px solid var(--ciano); color:var(--texto); font-size:12px;
+  box-shadow:0 8px 20px rgba(0,0,0,.55); white-space:nowrap; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+.cam-edit-nome { flex:1; min-width:40px; padding:1px 5px; font-size:12px; height:20px; }

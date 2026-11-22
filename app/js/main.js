@@ -11,7 +11,7 @@
 //   tempo-camada  começo/fim de cada camada, mover no tempo, escalonar
 //   painel-*    uma aba cada                        folha    folha de keyframes
 //   painel-pecas  peças em código do design system (lista na aba Assets + janela para escolher o pedaço)
-//   barra-topo · barra-tempo · campos · atalhos     ligações com a tela
+//   barra-topo · barra-tempo · campos · seletor-cor · atalhos     ligações com a tela
 //   config      preferências (teclas dos comandos, teclas do mouse)   ·   painel-config  a tela ⚙
 // Detalhes e "como acrescentar uma função": docs/ARQUITETURA.md.
 import { S, status, ouvir } from './base.js';
@@ -32,6 +32,7 @@ import './alcas.js';
 import './barra-rapida.js';
 import * as acoes from './camada-acoes.js';
 import './painel-transformar.js';
+import './painel-texto.js';
 import './painel-efeitos.js';
 import './painel-forma.js';
 import './painel-camadas.js';
@@ -40,6 +41,7 @@ import * as pecas from './painel-pecas.js';
 import { listarArtes } from './barra-topo.js';
 import './barra-tempo.js';
 import './campos.js';
+import './seletor-cor.js';
 import './atalhos.js';
 import './lista-atalhos.js';
 import './importar.js';
@@ -78,4 +80,35 @@ async function iniciar() {
   if (arquivo) navegacao.abrirArte(arquivo, pagina);
   else status('nenhuma arte .html nesta pasta — veja o LEIA.md do editor', 'erro');
 }
+// ── sinal de vida para o servidor encerrar sozinho quando todas as abas do editor fecharem ──
+(function ligarPulso() {
+  const abaId = (globalThis.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : 'aba-' + Math.random().toString(36).slice(2) + '-' + Date.now();
+  const corpo = JSON.stringify({ id: abaId });
+  const pulsar = () => {
+    fetch('/api/pulso', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: corpo,
+    }).catch(() => {});
+  };
+  const avisarSaida = () => {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/tchau', new Blob([corpo], { type: 'application/json' }));
+    } else {
+      fetch('/api/tchau', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: corpo,
+        keepalive: true,
+      }).catch(() => {});
+    }
+  };
+  pulsar();
+  setInterval(pulsar, 5000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pulsar(); });
+  window.addEventListener('pagehide', avisarSaida);
+})();
+
 iniciar();

@@ -26,6 +26,8 @@ O que ele serve:
                            destino "arte"  -> <pasta da arte>/assets/importadas/   (vira camada desta arte)
                            destino "geral" -> <pasta das artes>/assets-gerais/      (aba Assets de todas as artes)
       GET  /api/video-status?id=...        andamento do video
+      POST /api/pulso    {id}              sinal de vida de uma aba aberta do editor
+      POST /api/tchau    {id}              aviso de fechamento de uma aba (encerra o servidor quando todas fecham)
 
 Seguranca (de proposito, bem fechado):
   * so atende 127.0.0.1 e confere Host/Origin (outra pagina aberta no navegador nao consegue mandar pedidos);
@@ -56,6 +58,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -93,6 +96,14 @@ LOCAIS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 TAG_EDICOES = re.compile(r"""<script[^>]+src=["']([^"'?#]*edicoes\.js)["']""", re.I)
 VIDEOS = {}                            # id -> {"proc", "linhas", "saida"}
 contador = itertools.count(1)
+# Controle de abas abertas: quando a ultima aba do editor fecha, o servidor encerra sozinho apos CARENCIA_SAIDA s.
+ABAS = {}                              # id da aba -> time.monotonic() do ultimo pulso
+ABAS_LOCK = threading.Lock()
+JA_TEVE_ABA = False
+ULTIMA_SAIDA = 0.0
+CARENCIA_SAIDA = 12.0                  # segundos de espera (protege F5 / recarregamento)
+EXPIRA_ABA = 75.0                      # segundos sem pulso antes de considerar a aba morta (seguro para aba em 2o plano)
+MANTER_ABERTO = False                  # --manter-aberto desliga o encerramento automatico
 
 MIMES = {
     ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -390,11 +401,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.usar_peca(pedido)
             if self.path == "/api/importar":
                 return self.importar(pedido)
+            if self.path == "/api/pulso":
+                return self.pulso(pedido)
+            if self.path == "/api/tchau":
+                return self.tchau(pedido)
             return self.responder(404, {"erro": "rota desconhecida"})
         except ValueError as e:
             self.responder(400, {"erro": str(e)})
         except Exception as e:  # noqa: BLE001
             self.responder(500, {"erro": str(e)})
+
+    def pulso(self, pedido):
+        global JA_TEVE_ABA, ULTIMA_SAIDA
+        aba = str(pedido.get("id") or "").strip()[:80]
+        if aba:
+            with ABAS_LOCK:
+                ABAS[aba] = time.monotonic()
+                JA_TEVE_ABA = True
+                ULTIMA_SAIDA = 0.0
+        self.responder(200, {"ok": True})
+
+    def tchau(self, pedido):
+        global ULTIMA_SAIDA
+        aba = str(pedido.get("id") or "").strip()[:80]
+        if aba:
+            with ABAS_LOCK:
+                ABAS.pop(aba, None)
+                if JA_TEVE_ABA and not ABAS and ULTIMA_SAIDA == 0.0:
+                    ULTIMA_SAIDA = time.monotonic()
+        self.responder(200, {"ok": True})
 
     def salvar(self, pedido):
         arte = arte_de(pedido.get("arquivo"))
@@ -570,8 +605,35 @@ def ligar_arte(args):
     import ligar  # noqa: F401  (o ligar.py roda ao ser importado)
 
 
+def vigiar_abas(srv):
+    """Encerra o servidor automaticamente quando todas as abas do editor forem fechadas."""
+    global ULTIMA_SAIDA
+    while True:
+        time.sleep(1.0)
+        agora = time.monotonic()
+        encerrar = False
+        with ABAS_LOCK:
+            expiradas = [k for k, ts in ABAS.items() if agora - ts > EXPIRA_ABA]
+            for k in expiradas:
+                ABAS.pop(k, None)
+            if JA_TEVE_ABA and not ABAS:
+                gerando_video = any(v["proc"].poll() is None for v in VIDEOS.values())
+                if gerando_video:
+                    ULTIMA_SAIDA = 0.0
+                elif ULTIMA_SAIDA == 0.0:
+                    ULTIMA_SAIDA = agora
+                elif agora - ULTIMA_SAIDA >= CARENCIA_SAIDA:
+                    encerrar = True
+            else:
+                ULTIMA_SAIDA = 0.0
+        if encerrar:
+            print("  (todas as abas do editor foram fechadas — encerrando servidor)", flush=True)
+            srv.shutdown()
+            return
+
+
 def main():
-    global RAIZ, PORTA
+    global RAIZ, PORTA, CARENCIA_SAIDA, MANTER_ABERTO
     abrir_arte = ""
     if CONGELADO and sys.argv[1:2] == ["ligar"]:      # AFE ligar arte.html  = o ligar.py, de dentro do executavel
         return ligar_arte(sys.argv[2:])
@@ -587,8 +649,13 @@ def main():
     ap.add_argument("--abrir", action="store_true", help="abre o editor no navegador (o executavel sempre abre)")
     ap.add_argument("--biblioteca", action="append", default=[], metavar="[NOME=]PASTA",
                     help="pasta de imagens que aparece na aba Assets de todas as artes (pode repetir)")
+    ap.add_argument("--manter-aberto", action="store_true",
+                    help="nao encerra o servidor automaticamente quando todas as abas do editor fecharem")
+    ap.add_argument("--carencia", type=float, default=12.0, help=argparse.SUPPRESS)
     a = ap.parse_args()
     RAIZ, PORTA = (Path(a.raiz) if a.raiz else raiz_padrao()).resolve(), a.porta or PORTA
+    MANTER_ABERTO = bool(a.manter_aberto)
+    CARENCIA_SAIDA = max(0.5, float(a.carencia))
     if not RAIZ.is_dir():
         sys.exit(f"Pasta das artes nao encontrada: {RAIZ}")
     for item in a.biblioteca:
@@ -623,10 +690,14 @@ def main():
             threading.Timer(0.6, webbrowser.open, [f"http://localhost:{PORTA}/editor/{abrir_arte}"]).start()
     if CONGELADO:
         print("  (deixe esta janela aberta enquanto usa o editor; para fechar, feche a janela)", flush=True)
+    if not MANTER_ABERTO:
+        threading.Thread(target=vigiar_abas, args=(srv,), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        srv.server_close()
 
 
 if __name__ == "__main__":

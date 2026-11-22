@@ -77,6 +77,8 @@ algo daqui ficar pronto (e registre no [CHANGELOG](CHANGELOG.md)).
 - Escalonar com ordem invertida ou aleatória; mostrar a barra de tempo nas camadas de dentro de um grupo.
 - Efeitos contínuos: direção da órbita; cores do glitch RGB.
 - Motion blur por camada e uma prévia aproximada no editor.
+- **Exportar vídeo com fundo transparente (Alpha):** seletor de formato ao lado de Gerar vídeo com `.mov` ProRes 4444 (`yuva444p10le`) e `.webm` VP9 (`yuva420p`) usando `omit_background=True`.
+- **Exportar camadas pré-montadas para After Effects (`.jsx` + PNGs RGBA):** gera pasta com cada camada recortada em PNG transparente + script `montar_no_AE.jsx` que recria no AE a comp, ordem, posições exatas, opacidade, blend modes, cores de etiqueta, grupos (Pre-Comps), opção de texto editável/PNG e keyframes.
 
 **Assets e peças**
 - "Nova arte a partir de um modelo": criar um `.html` novo, já ligado, a partir de uma peça de arte inteira

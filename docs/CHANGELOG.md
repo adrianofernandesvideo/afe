@@ -4,6 +4,27 @@
 
 Mais novo em cima. Ao mudar algo, acrescente uma linha aqui (e na versão em inglês).
 
+## 2.4.4 beta — 2026-11-21 · grupos puros, separar/juntar textos em grupo e renomear camadas
+
+- **Grupos puros (Grupo ≠ objeto):** grupos (`📁`) e containers que só agrupam camadas filhas nunca abrem edição de texto (`podeTexto = false`) nem mostram preenchimento/borda na aba Forma — servem exclusivamente para organizar e aplicar transformações/efeitos globais nos filhos.
+- **Separar texto em grupo (`✂ Separar`, `edicoes-lib.js` v2.93):** cortar um trecho selecionado cria um grupo (ou subgrupo, se o texto já estiver num grupo) com cada pedaço como camada de texto independente na posição exata da tela, sem deixar texto órfão nem `<span>` aninhado.
+- **Juntar textos (`🔗 Juntar textos`):** funciona tanto selecionando 2+ camadas de texto quanto selecionando um grupo (`📁`) de textos — aparece na barra rápida, no topo da aba Camadas e no botão direito, unindo tudo na ordem de leitura preservando cores/negrito.
+- **Lista de camadas limpa + renomear:** `<br>`, `<wbr>`, `<hr>`, formatações inline (`data-ed-trecho`) e guias invisíveis (`display: none`) não aparecem mais como camadas; duplo clique no nome da camada na lista renomeia direto ali.
+- **Edição de texto refinada (`app/js/texto.js`):** seletor numérico de tamanho de fonte (`px`) na minibarra flutuante à esquerda de Negrito/Itálico, elevação temporária de `z-index` enquanto um texto está em edição (evitando que camadas por cima roubem o clique) e maior folga da barra flutuante.
+- **Encerramento automático do servidor (`servidor.py`, `app/js/main.js`):** as abas do editor enviam sinal de vida (`/api/pulso`) e aviso de fechamento (`/api/tchau`); ao fechar a última aba, o servidor aguarda 12 s (protegendo `F5` e vídeos em andamento) e se encerra sozinho (`--manter-aberto` desliga).
+- **Sem flash ao trocar de página (`app/js/arte.js`):** o quadro da arte fica oculto enquanto carrega e só aparece depois de `data-pronto="1"` e de as edições da página serem aplicadas, evitando que elementos ocultos ou apagados pisquem na tela ao alternar slides.
+
+## 2.4.3 beta — 2026-11-21 · texto em trechos, aba Texto, grupos, arrastar camadas e cores estilo Photoshop
+
+- **Minibarra flutuante de trecho de texto (`app/js/texto.js`):** no duplo clique em um texto, selecionar um trecho exibe uma barra flutuante com cores rápidas, seletor de cor livre, Negrito/Itálico, Limpar e **✂ Separar** (transforma o trecho num `<span>` próprio que vira camada independente para receber efeitos, fonte, tamanho ou animação separados).
+- **Aba Texto (`app/js/painel-texto.js`, atalho `7`):** controles completos de tipografia por camada — família de fonte (detectando automaticamente as fontes da arte), tamanho (`px`), cor, peso, negrito/itálico, maiúsculas/minúsculas, alinhamento, altura da linha e espaço entre letras. Campos `ff`, `fs`, `fw`, `fsty`, `ta`, `lh`, `ls`, `tt` em `edicoes-lib.js` (v2.92).
+- **Grupos e arrastar/soltar na lista de camadas (`app/js/painel-camadas.js`, `camada-acoes.js`, `edicoes-lib.js`):** arraste camadas para reordenar (acima/abaixo), entrar em grupos (meio) ou puxar para fora sem pular de posição na tela; botões e atalhos para **Agrupar** (`Ctrl+G`), **Desagrupar / soltar itens** (`Ctrl+Shift+G`) e **Tirar do grupo** (botão direito). Campos `_mover`, `_ordem` e item `tipo: "grupo"`.
+- **Cores de etiqueta nas camadas (estilo Photoshop):** 7 cores + limpar no menu do botão direito (e `Alt+clique` no 👁 olhinho), pintando o selo do olho, a faixa lateral da linha e indicando visualmente os itens dentro de grupos coloridos. Campo `etiqueta`.
+
+## 2.4.2 beta — 2026-11-21 · seletor de cor próprio do editor
+
+- **Seletor de cor próprio (`app/js/seletor-cor.js`):** clicar em qualquer quadradinho de cor (abas **Efeitos** e **Forma**) agora abre um seletor escuro do próprio AFE, sem depender do diálogo do sistema (que falha em webviews e navegadores integrados). Traz quadrado de saturação/brilho, barra de matiz, campo hex, paleta rápida, cores recentes (salvas no navegador), clique na cor anterior para voltar, conta-gotas quando o navegador suporta e desfazer em um único passo ao arrastar.
+
 ## 2.4.1 beta — 2026-11-17 · guia para a IA e textos das demonstrações
 
 - **Guia para a IA de quem usa:** o `.zip` do executável agora traz `AGENTS.md` (e um `CLAUDE.md` que aponta

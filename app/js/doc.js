@@ -191,6 +191,16 @@ export function limparVazios() {
     if (e.sy === 1) delete e.sy;
     if (!e.oculto) delete e.oculto;
     if (!e.trava) delete e.trava;
+    if (!e.etiqueta) delete e.etiqueta;
+    if (!e.nome) delete e.nome;
+    if (!e.ff) delete e.ff;
+    if (e.fs == null || e.fs === '') delete e.fs;
+    if (e.fw == null || e.fw === '') delete e.fw;
+    if (!e.fsty) delete e.fsty;
+    if (!e.ta) delete e.ta;
+    if (e.lh == null || e.lh === '') delete e.lh;
+    if (e.ls == null || e.ls === '') delete e.ls;
+    if (!e.tt) delete e.tt;
     if (!(e.ini > 0)) delete e.ini;                         // tempo da camada: começar no 0 e ir até o final
     if (e.fim != null && e.fim >= (P._dur || 5)) delete e.fim;   // são o normal — não ficam gravados
     if (e.kf) {
@@ -203,6 +213,11 @@ export function limparVazios() {
     if (Object.keys(e).every((k) => k === 'sig')) delete P[c];
   }
   if (P._novos && !P._novos.length) delete P._novos;
+  if (P._mover && !P._mover.length) delete P._mover;
+  if (P._ordem) {
+    for (const k of Object.keys(P._ordem)) if (!P._ordem[k] || !P._ordem[k].length) delete P._ordem[k];
+    if (!Object.keys(P._ordem).length) delete P._ordem;
+  }
   if (P._dur == null || P._dur === 5) delete P._dur;
   if (!P._mb) delete P._mb;
   if (P._capa == null || P._capa >= (P._dur || 5)) delete P._capa;   // capa no fim = o normal
@@ -216,6 +231,7 @@ export function reaplicar() {
   lib.limpar();
   lib.criarNovos(S.pagina, S.edicoes).then(() => avisar('layout'));   // imagens novas terminam de carregar depois
   lib.aplicarTexto(S.pagina, S.edicoes);
+  if (lib.aplicarEstrutura) lib.aplicarEstrutura(S.pagina, S.edicoes);
   lib.aplicarEstilos(S.pagina, S.edicoes);
   quadroAtual();
   resolverSelecao();

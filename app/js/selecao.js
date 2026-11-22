@@ -3,7 +3,7 @@
 // O "principal" (S.sel / S.selCaminho) é o último clicado: é ele que as abas Efeitos e Forma mostram.
 import { S, $, ouvir, avisar } from './base.js';
 import { achar, caminho } from './arte.js';
-import { terminarTexto } from './texto.js';
+import { terminarTexto, aoSeparar } from './texto.js';
 import { atual } from './doc.js';
 
 // seleciona um elemento. somar = true (Shift+clique): acrescenta ou tira da seleção
@@ -20,7 +20,10 @@ export function selecionar(el, somar = false) {
 }
 export const selecionados = () => S.selPaths.map(achar).filter(Boolean);
 // caminhos para MOVER: sem os que estão dentro de outro selecionado (o de dentro já anda junto com o de fora)
-export const paraMover = () => S.selPaths.filter((c) => !S.selPaths.some((p) => p !== c && c.startsWith(p + '/')));
+export const paraMover = () => {
+  const els = S.selPaths.map((c) => [c, achar(c)]).filter(([, el]) => el);
+  return els.filter(([c, el]) => !els.some(([p, pai]) => p !== c && pai.contains(el))).map(([c]) => c);
+};
 export function definirHover(el) {
   if (S.hover === el) return;
   S.hover = el;
@@ -67,3 +70,4 @@ function contornos() {
   [...box.children].forEach((dv, i) => caixa(dv, extras[i] || null));
 }
 ouvir(['selecao', 'doc', 'tempo', 'arte', 'layout', 'modo', 'hover', 'aba'], contornos);
+aoSeparar.push((c) => { const el = achar(c); if (el) selecionar(el); });
